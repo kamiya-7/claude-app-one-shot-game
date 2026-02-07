@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>見えない迷路 - Invisible Maze</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 700px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .hint-btn {
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .hint-btn:hover:not(:disabled) {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .hint-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        #gameCanvas {
+            border: 3px solid #333;
+            border-radius: 10px;
+            background: #000;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 60px);
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+
+        .control-btn:hover {
+            background: #5568d3;
+            transform: scale(1.05);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .empty {
+            background: transparent;
+        }
+
+        .instructions {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .instructions h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+            animation: modalPop 0.3s ease-out;
+        }
+
+        @keyframes modalPop {
+            0% {
+                transform: scale(0.7);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal h2 {
+            color: #4CAF50;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .modal p {
+            color: #666;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .restart-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🌑 見えない迷路 🌑</h1>
+        <p class="subtitle">壁にぶつかって道を見つけ出そう！</p>
+
+        <div class="info-panel">
+            <div class="info-item">
+                <span class="info-label">タイム</span>
+                <span class="info-value" id="timer">00:00</span>
+            </div>
+            <button class="hint-btn" id="hintBtn">💡 ヒント (残り: <span id="hintCount">3</span>)</button>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="gameCanvas" width="600" height="600"></canvas>
+        </div>
+
+        <div class="controls">
+            <div class="empty"></div>
+            <button class="control-btn" id="upBtn">↑</button>
+            <div class="empty"></div>
+            <button class="control-btn" id="leftBtn">←</button>
+            <button class="control-btn" id="downBtn">↓</button>
+            <button class="control-btn" id="rightBtn">→</button>
+        </div>
+
+        <div class="instructions">
+            <h3>📖 遊び方</h3>
+            <ul style="padding-left: 20px;">
+                <li>矢印キー または WASD または 画面のボタンで移動</li>
+                <li>迷路は最初見えません。壁にぶつかると周辺が明らかに！</li>
+                <li>青い丸（あなた）を黄色い星（ゴール）まで導こう</li>
+                <li>ヒントボタンで5秒間視界が広がります（3回まで）</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="modal" id="clearModal">
+        <div class="modal-content">
+            <h2>🎉 クリア！ 🎉</h2>
+            <p>タイム: <span id="clearTime"></span></p>
+            <p>おめでとうございます！</p>
+            <button class="restart-btn" id="restartBtn">もう一度遊ぶ</button>
+        </div>
+    </div>
+
+    <script>
+        // ゲーム設定
+        const MAZE_SIZE = 15;
+        const CELL_SIZE = 40;
+        const CANVAS_SIZE = MAZE_SIZE * CELL_SIZE;
+
+        // Canvas設定
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // ゲーム状態
+        let maze = [];
+        let player = { x: 0, y: 0 };
+        let goal = { x: MAZE_SIZE - 1, y: MAZE_SIZE - 1 };
+        let visibleCells = new Set();
+        let gameStartTime = null;
+        let gameTimer = null;
+        let hintCount = 3;
+        let hintActive = false;
+        let gameCleared = false;
+
+        // 迷路生成（深さ優先探索アルゴリズム）
+        function generateMaze() {
+            // 全てのセルを壁で初期化
+            maze = Array(MAZE_SIZE).fill(null).map(() =>
+                Array(MAZE_SIZE).fill(null).map(() => ({
+                    walls: { top: true, right: true, bottom: true, left: true },
+                    visited: false
+                }))
+            );
+
+            const stack = [];
+            const startX = 0;
+            const startY = 0;
+
+            maze[startY][startX].visited = true;
+            stack.push({ x: startX, y: startY });
+
+            while (stack.length > 0) {
+                const current = stack[stack.length - 1];
+                const neighbors = getUnvisitedNeighbors(current.x, current.y);
+
+                if (neighbors.length > 0) {
+                    const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    removeWall(current, next);
+                    maze[next.y][next.x].visited = true;
+                    stack.push(next);
+                } else {
+                    stack.pop();
+                }
+            }
+        }
+
+        function getUnvisitedNeighbors(x, y) {
+            const neighbors = [];
+            const directions = [
+                { x: x, y: y - 1, dir: 'top' },
+                { x: x + 1, y: y, dir: 'right' },
+                { x: x, y: y + 1, dir: 'bottom' },
+                { x: x - 1, y: y, dir: 'left' }
+            ];
+
+            for (const dir of directions) {
+                if (dir.x >= 0 && dir.x < MAZE_SIZE && dir.y >= 0 && dir.y < MAZE_SIZE) {
+                    if (!maze[dir.y][dir.x].visited) {
+                        neighbors.push(dir);
+                    }
+                }
+            }
+
+            return neighbors;
+        }
+
+        function removeWall(current, next) {
+            const dx = next.x - current.x;
+            const dy = next.y - current.y;
+
+            if (dx === 1) {
+                maze[current.y][current.x].walls.right = false;
+                maze[next.y][next.x].walls.left = false;
+            } else if (dx === -1) {
+                maze[current.y][current.x].walls.left = false;
+                maze[next.y][next.x].walls.right = false;
+            } else if (dy === 1) {
+                maze[current.y][current.x].walls.bottom = false;
+                maze[next.y][next.x].walls.top = false;
+            } else if (dy === -1) {
+                maze[current.y][current.x].walls.top = false;
+                maze[next.y][next.x].walls.bottom = false;
+            }
+        }
+
+        // 描画関数
+        function draw() {
+            // 背景を黒でクリア
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            // 見えているセルと壁を描画
+            for (let y = 0; y < MAZE_SIZE; y++) {
+                for (let x = 0; x < MAZE_SIZE; x++) {
+                    const cellKey = `${x},${y}`;
+                    const isVisible = visibleCells.has(cellKey) || hintActive;
+
+                    if (isVisible) {
+                        // セルの床を描画
+                        ctx.fillStyle = '#222';
+                        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+
+                        // 壁を描画
+                        ctx.strokeStyle = '#888';
+                        ctx.lineWidth = 3;
+
+                        const cell = maze[y][x];
+                        const px = x * CELL_SIZE;
+                        const py = y * CELL_SIZE;
+
+                        ctx.beginPath();
+                        if (cell.walls.top) {
+                            ctx.moveTo(px, py);
+                            ctx.lineTo(px + CELL_SIZE, py);
+                        }
+                        if (cell.walls.right) {
+                            ctx.moveTo(px + CELL_SIZE, py);
+                            ctx.lineTo(px + CELL_SIZE, py + CELL_SIZE);
+                        }
+                        if (cell.walls.bottom) {
+                            ctx.moveTo(px, py + CELL_SIZE);
+                            ctx.lineTo(px + CELL_SIZE, py + CELL_SIZE);
+                        }
+                        if (cell.walls.left) {
+                            ctx.moveTo(px, py);
+                            ctx.lineTo(px, py + CELL_SIZE);
+                        }
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // ゴールを描画（星）
+            drawStar(goal.x * CELL_SIZE + CELL_SIZE / 2, goal.y * CELL_SIZE + CELL_SIZE / 2, 15, '#FFD700');
+
+            // プレイヤーを描画（青い丸）
+            ctx.fillStyle = '#4169E1';
+            ctx.beginPath();
+            ctx.arc(
+                player.x * CELL_SIZE + CELL_SIZE / 2,
+                player.y * CELL_SIZE + CELL_SIZE / 2,
+                12,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        function drawStar(cx, cy, radius, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI / 2) + (i * 4 * Math.PI / 5);
+                const x = cx + Math.cos(angle) * radius;
+                const y = cy + Math.sin(angle) * radius;
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // プレイヤー移動
+        function movePlayer(dx, dy) {
+            if (gameCleared) return;
+
+            const newX = player.x + dx;
+            const newY = player.y + dy;
+
+            // 範囲チェック
+            if (newX < 0 || newX >= MAZE_SIZE || newY < 0 || newY >= MAZE_SIZE) {
+                return;
+            }
+
+            // 壁チェック
+            const currentCell = maze[player.y][player.x];
+            let canMove = true;
+
+            if (dx === 1 && currentCell.walls.right) canMove = false;
+            if (dx === -1 && currentCell.walls.left) canMove = false;
+            if (dy === 1 && currentCell.walls.bottom) canMove = false;
+            if (dy === -1 && currentCell.walls.top) canMove = false;
+
+            if (canMove) {
+                player.x = newX;
+                player.y = newY;
+                revealArea(player.x, player.y, 1);
+
+                // ゴール判定
+                if (player.x === goal.x && player.y === goal.y) {
+                    clearGame();
+                }
+            } else {
+                // 壁にぶつかったので周辺を明らかにする
+                revealArea(player.x, player.y, 1);
+            }
+
+            draw();
+        }
+
+        // 周辺エリアを明らかにする
+        function revealArea(cx, cy, radius) {
+            for (let y = cy - radius; y <= cy + radius; y++) {
+                for (let x = cx - radius; x <= cx + radius; x++) {
+                    if (x >= 0 && x < MAZE_SIZE && y >= 0 && y < MAZE_SIZE) {
+                        visibleCells.add(`${x},${y}`);
+                    }
+                }
+            }
+        }
+
+        // ヒント機能
+        function activateHint() {
+            if (hintCount > 0 && !hintActive && !gameCleared) {
+                hintCount--;
+                hintActive = true;
+                document.getElementById('hintCount').textContent = hintCount;
+                document.getElementById('hintBtn').disabled = true;
+
+                draw();
+
+                setTimeout(() => {
+                    hintActive = false;
+                    document.getElementById('hintBtn').disabled = false;
+                    draw();
+                }, 5000);
+            }
+        }
+
+        // タイマー更新
+        function updateTimer() {
+            if (!gameStartTime || gameCleared) return;
+
+            const elapsed = Math.floor((Date.now() - gameStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const seconds = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer').textContent = `${minutes}:${seconds}`;
+        }
+
+        // ゲームクリア
+        function clearGame() {
+            gameCleared = true;
+            clearInterval(gameTimer);
+
+            const timeText = document.getElementById('timer').textContent;
+            document.getElementById('clearTime').textContent = timeText;
+            document.getElementById('clearModal').classList.add('show');
+        }
+
+        // ゲーム初期化
+        function initGame() {
+            generateMaze();
+            player = { x: 0, y: 0 };
+            goal = { x: MAZE_SIZE - 1, y: MAZE_SIZE - 1 };
+            visibleCells = new Set();
+            revealArea(player.x, player.y, 1);
+            hintCount = 3;
+            hintActive = false;
+            gameCleared = false;
+
+            document.getElementById('hintCount').textContent = hintCount;
+            document.getElementById('clearModal').classList.remove('show');
+
+            gameStartTime = Date.now();
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(updateTimer, 100);
+
+            draw();
+        }
+
+        // キーボード操作
+        document.addEventListener('keydown', (e) => {
+            if (gameCleared) return;
+
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    e.preventDefault();
+                    movePlayer(0, -1);
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    e.preventDefault();
+                    movePlayer(0, 1);
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    e.preventDefault();
+                    movePlayer(-1, 0);
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    e.preventDefault();
+                    movePlayer(1, 0);
+                    break;
+            }
+        });
+
+        // ボタン操作
+        document.getElementById('upBtn').addEventListener('click', () => movePlayer(0, -1));
+        document.getElementById('downBtn').addEventListener('click', () => movePlayer(0, 1));
+        document.getElementById('leftBtn').addEventListener('click', () => movePlayer(-1, 0));
+        document.getElementById('rightBtn').addEventListener('click', () => movePlayer(1, 0));
+        document.getElementById('hintBtn').addEventListener('click', activateHint);
+        document.getElementById('restartBtn').addEventListener('click', initGame);
+
+        // ゲーム開始
+        initGame();
+    </script>
+</body>
+</html>
